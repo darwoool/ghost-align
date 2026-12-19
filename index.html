@@ -1,140 +1,17 @@
-<!DOCTYPE html>
-<html>
-<head>
-<style>
-body {
-  font-family: system-ui;
-  background: #edf0ea;
-  color: #263b30;
-  padding: 20px;
-  max-width: 600px;
-  margin: auto;
-}
-.camera {
-  position: relative;
-  overflow: hidden;
-  border-radius: 16px;
-  background: #222;
-}
-video {
-  display: block;
-  width: 100%;
-}
-#ghost {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  opacity: 0.3;
-  pointer-events: none;
-}
-button {
-  background: #4cbd92;
-  color: #183b2d;
-  border: none;
-  padding: 15px;
-  border-radius: 12px;
-  width: 100%;
-  font-size: 16px;
-  margin: 10px 0;
-}
-input {
-  width: 100%;
-  margin: 12px 0;
-}
-#result {
-  width: 100%;
-  border-radius: 12px;
-}
-</style>
-</head>
-<body>
-
-<h1>Ghost Align</h1>
-<p>Camera and reference overlay test</p>
-
-<button onclick="startCamera()">Start camera</button>
-
-<div class="camera">
-  <video id="video" autoplay playsinline muted></video>
-  <img id="ghost" hidden>
-</div>
-
-<p>Choose a reference photograph</p>
-<input type="file" accept="image/*" id="reference">
-
-<label>Ghost opacity</label>
-<input type="range" min="0" max="100" value="30"
-       oninput="ghost.style.opacity=this.value/100">
-
-<button onclick="capture()">Capture photograph</button>
-
-<p id="status"></p>
-<canvas id="canvas" hidden></canvas>
-<img id="result" hidden>
-
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ghost Align</title><style>
+*{box-sizing:border-box}body{margin:auto;max-width:720px;padding:16px;background:#edf0ea;color:#263b30;font:16px system-ui}h1{margin:8px 0}p{color:#53675b}section{background:white;border:1px solid #d5ddd4;border-radius:18px;padding:14px;margin:12px 0}.gate{position:relative;width:100%;aspect-ratio:3/4;background:#202723;overflow:hidden;border-radius:14px}.gate video,.gate img,.grid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.gate img{pointer-events:none;opacity:.3}.grid{pointer-events:none;background:linear-gradient(to right,transparent 33.1%,#ffffff90 33.1%,#ffffff90 33.5%,transparent 33.5%,transparent 66.4%,#ffffff90 66.4%,#ffffff90 66.8%,transparent 66.8%),linear-gradient(to bottom,transparent 33.1%,#ffffff90 33.1%,#ffffff90 33.5%,transparent 33.5%,transparent 66.4%,#ffffff90 66.4%,#ffffff90 66.8%,transparent 66.8%)}[hidden]{display:none!important}button,a.save{font:inherit;font-weight:600;border:0;border-radius:12px;background:#4cbd92;color:#17392c;padding:13px;min-height:44px;cursor:pointer;text-align:center;text-decoration:none}button:disabled{opacity:.45;cursor:default}.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}input[type=range]{width:100%;accent-color:#278762}input[type=file]{max-width:100%;font:inherit;margin:8px 0}label{display:block;margin:10px 0}#result{width:100%;border-radius:14px}small{color:#53675b}button.secondary{background:#e6eee8}#status{min-height:24px;overflow-wrap:anywhere}</style></head><body>
+<h1>Ghost Align</h1><p>Plant Portraits · Adaptive Camera Gate</p>
+<section><label for="reference">Reference photograph</label><input id="reference" type="file" accept="image/*"><small id="ratio">Default framing: 3:4 portrait</small><div class="row" style="margin-top:12px"><button id="start">Start camera</button><button id="stop" class="secondary" disabled>Stop camera</button></div></section>
+<section><div class="gate" id="gate"><video id="video" autoplay muted playsinline></video><img id="ghost" alt="Reference overlay" hidden><div id="grid" class="grid" hidden></div></div><label for="opacity">Ghost opacity <span id="percent">30%</span></label><input id="opacity" type="range" min="0" max="100" value="30"><div class="row"><button id="toggle" class="secondary" disabled>Hide ghost</button><button id="guides" class="secondary" aria-pressed="false">Show grid</button></div><button id="capture" style="width:100%;margin-top:12px" disabled>Capture photograph</button><p id="status" role="status">Choose a reference and start the camera.</p></section>
+<section id="review" hidden><h2>Captured photograph</h2><img id="result" alt="Clean captured photograph"><p id="dimensions"></p><div class="row"><button id="retake" class="secondary">Retake</button><a id="save" class="save" download="ghost-align.jpg">Save photograph</a></div></section>
 <script>
-const video = document.getElementById('video');
-const ghost = document.getElementById('ghost');
-const status = document.getElementById('status');
-
-async function startCamera() {
-  try {
-    if (!navigator.mediaDevices?.getUserMedia) {
-      throw new Error('Live camera access is unavailable.');
-    }
-
-    if (video.srcObject) {
-      video.srcObject.getTracks().forEach(t => t.stop());
-    }
-
-    video.srcObject =
-      await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: { ideal: 'environment' }
-        },
-        audio: false
-      });
-
-    await video.play();
-    status.textContent = 'Camera connected successfully.';
-  } catch (e) {
-    status.textContent = e.name + ': ' + e.message;
-  }
-}
-
-document.getElementById('reference').onchange = e => {
-  const file = e.target.files[0];
-  if (!file) return;
-
-  const reader = new FileReader();
-  reader.onload = () => {
-    ghost.src = reader.result;
-    ghost.hidden = false;
-  };
-  reader.readAsDataURL(file);
-};
-
-function capture() {
-  if (!video.videoWidth) {
-    status.textContent = 'Start the camera first.';
-    return;
-  }
-
-  const canvas = document.getElementById('canvas');
-  canvas.width = video.videoWidth;
-  canvas.height = video.videoHeight;
-
-  canvas.getContext('2d').drawImage(video, 0, 0);
-
-  const result = document.getElementById('result');
-  result.src = canvas.toDataURL('image/jpeg', 0.9);
-  result.hidden = false;
-
-  status.textContent = 'Clean photograph captured.';
-}
-</script>
-
-</body>
-</html>
+const $=id=>document.getElementById(id), video=$('video'),ghost=$('ghost');let ratio=3/4,stream=null,referenceURL=null,resultURL=null,visible=true,refToken=0,busy=false;
+function status(t){$('status').textContent=t}function gate(w,h){ratio=w/h;$('gate').style.aspectRatio=w+' / '+h;$('ratio').textContent=`Reference framing: ${w} × ${h} (${ratio.toFixed(3)}:1)`;}
+$('reference').onchange=()=>{const f=$('reference').files[0];if(!f)return;const token=++refToken,u=URL.createObjectURL(f),im=new Image();im.onload=()=>{if(token!==refToken){URL.revokeObjectURL(u);return}if(referenceURL)URL.revokeObjectURL(referenceURL);referenceURL=u;ghost.src=u;gate(im.naturalWidth,im.naturalHeight);visible=true;ghost.hidden=false;$('toggle').disabled=false;$('toggle').textContent='Hide ghost';clearReview();status('Reference framing matched.');};im.onerror=()=>{URL.revokeObjectURL(u);if(token===refToken)status('Could not read this photograph. Try a JPEG or PNG.');};im.src=u;};
+$('opacity').oninput=()=>{ghost.style.opacity=$('opacity').value/100;$('percent').textContent=$('opacity').value+'%'};$('toggle').onclick=()=>{visible=!visible;ghost.hidden=!visible;$('toggle').textContent=visible?'Hide ghost':'Show ghost'};$('guides').onclick=()=>{const g=$('grid');g.hidden=!g.hidden;$('guides').textContent=g.hidden?'Show grid':'Hide grid';$('guides').setAttribute('aria-pressed',String(!g.hidden))};
+function stop(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;$('capture').disabled=true;$('stop').disabled=true;$('start').disabled=false;}
+$('start').onclick=async()=>{stop();$('start').disabled=true;try{stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440}}});video.srcObject=stream;await video.play();$('capture').disabled=false;$('stop').disabled=false;status(`Camera ready · ${video.videoWidth} × ${video.videoHeight}`)}catch(e){stop();status(e.name+': '+e.message)}};$('stop').onclick=()=>{stop();status('Camera stopped.')};
+function clearReview(){if(resultURL)URL.revokeObjectURL(resultURL);resultURL=null;$('review').hidden=true;$('result').removeAttribute('src');$('save').removeAttribute('href')}
+$('capture').onclick=()=>{if(busy||!video.videoWidth)return;busy=true;$('capture').disabled=true;const w=video.videoWidth,h=video.videoHeight;let sw=w,sh=h;if(w/h>ratio)sw=h*ratio;else sh=w/ratio;const c=document.createElement('canvas');c.width=Math.max(1,Math.round(sw));c.height=Math.max(1,Math.round(sh));c.getContext('2d').drawImage(video,(w-sw)/2,(h-sh)/2,sw,sh,0,0,c.width,c.height);c.toBlob(blob=>{busy=false;$('capture').disabled=!stream;if(!blob){status('Capture failed. Please try again.');return}clearReview();resultURL=URL.createObjectURL(blob);$('result').src=resultURL;$('save').href=resultURL;$('save').download='ghost-align-'+Date.now()+'.jpg';$('dimensions').textContent=`${c.width} × ${c.height} · Clean image, matched framing`;$('review').hidden=false;status('Photograph captured without overlay or grid.');$('review').scrollIntoView({behavior:'smooth',block:'start'})},'image/jpeg',.95)};
+$('retake').onclick=()=>{clearReview();$('gate').scrollIntoView({behavior:'smooth',block:'center'});status(stream?'Ready to retake.':'Start camera to retake.')};window.addEventListener('pagehide',stop);
+</script></body></html>
